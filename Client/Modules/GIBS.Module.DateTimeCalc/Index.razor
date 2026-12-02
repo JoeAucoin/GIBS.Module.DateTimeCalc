@@ -72,8 +72,15 @@ else
 
     private string FormatDateTimeContent(DateTimeCalc item)
     {
+        bool obituaryMode = item.StartDate.HasValue && item.EndDate.HasValue;
         var startDate = item.StartDate ?? DateTime.Now;
         var endDate = item.EndDate ?? DateTime.Now;
+
+        if (obituaryMode)
+        {
+            startDate = startDate.Date;
+            endDate = endDate.Date;
+        }
 
         if (startDate > endDate)
         {
@@ -87,19 +94,33 @@ else
 
         // Accurate Year/Month/Day calculation
         int dateYears = endDate.Year - startDate.Year;
-        int dateMonths = endDate.Month - startDate.Month;
-        int dateDays = endDate.Day - startDate.Day;
+        int dateMonths;
+        int dateDays;
 
-        if (dateDays < 0)
+        if (obituaryMode)
         {
-            dateMonths--;
-            dateDays += DateTime.DaysInMonth(startDate.Year, startDate.Month);
+            if (startDate.AddYears(dateYears) > endDate) dateYears--;
+            var anniversary = startDate.AddYears(dateYears);
+            dateMonths = (endDate.Year - anniversary.Year) * 12 + endDate.Month - anniversary.Month;
+            if (anniversary.AddMonths(dateMonths) > endDate) dateMonths--;
+            dateDays = (endDate - anniversary.AddMonths(dateMonths)).Days;
         }
-
-        if (dateMonths < 0)
+        else
         {
-            dateYears--;
-            dateMonths += 12;
+            dateMonths = endDate.Month - startDate.Month;
+            dateDays = endDate.Day - startDate.Day;
+
+            if (dateDays < 0)
+            {
+                dateMonths--;
+                dateDays += DateTime.DaysInMonth(startDate.Year, startDate.Month);
+            }
+
+            if (dateMonths < 0)
+            {
+                dateYears--;
+                dateMonths += 12;
+            }
         }
 
         int dateWeeks = dateDays / 7;
@@ -113,6 +134,15 @@ else
         string totalHours = span.TotalHours.ToString("N2");
         string totalMinutes = span.TotalMinutes.ToString("N0");
         string totalSeconds = span.TotalSeconds.ToString("N0");
+
+        var builder = new StringBuilder();
+        if (obituaryMode)
+        {
+            var born = DateOnly.FromDateTime(item.StartDate.Value);
+            var deceased = DateOnly.FromDateTime(item.EndDate.Value);
+            builder.AppendLine($"<p><strong>{Localizer["BornOn"]} {born.ToString("MMMM d, yyyy")}</strong></p>");
+            builder.AppendLine($"<p><strong>{Localizer["Deceased"]} {deceased.ToString("MMMM d, yyyy")}</strong></p>");
+        }
 
         if (!string.IsNullOrWhiteSpace(item.Template))
         {
@@ -129,17 +159,21 @@ else
             template = template.Replace("[DATE_MONTHS]", dateMonths.ToString());
             template = template.Replace("[DATE_WEEKS]", dateWeeks.ToString());
             template = template.Replace("[DATE_DAYS]", dateDays.ToString());
-            return template;
+            builder.Append(template);
+            return builder.ToString();
         }
         else
         {
-            var builder = new StringBuilder();
-            if (item.StartDate.HasValue)
+            if (obituaryMode)
+            {
+                builder.AppendLine($"<p class=\"fw-bold\">{Localizer["Lived"]} ");
+            }
+            else if (item.StartDate.HasValue)
             {
                 builder.AppendLine($"<p><strong>{item.StartDate.Value.ToString("dddd, MMMM dd, yyyy")}</strong></p>");
                 builder.AppendLine("<p>It has been:</br>");
             }
-            if (item.EndDate.HasValue)
+            else if (item.EndDate.HasValue)
             {
                 builder.AppendLine($"<p><strong>{item.EndDate.Value.ToString("dddd, MMMM dd, yyyy h:mm tt")}</strong></p>");
                 builder.AppendLine("<p>Coming up in:</br>");
@@ -165,6 +199,10 @@ else
                     result = string.Join(" and ", parts);
                 }
                 builder.AppendLine($"{result}.</p>");
+            }
+            else if (obituaryMode)
+            {
+                builder.AppendLine("<strong>0</strong> days.</p>");
             }
 
             builder.AppendLine("<p>Or in total:</p>");

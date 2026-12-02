@@ -144,4 +144,13 @@
   <data name="Message.DeleteError" xml:space="preserve">
     <value>Error Deleting DateTimeCalc</value>
   </data>
+  <data name="BornOn" xml:space="preserve">
+    <value>Born on:</value>
+  </data>
+  <data name="Deceased" xml:space="preserve">
+    <value>Deceased:</value>
+  </data>
+  <data name="Lived" xml:space="preserve">
+    <value>Lived:</value>
+  </data>
 </root>
